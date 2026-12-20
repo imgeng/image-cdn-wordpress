@@ -7,6 +7,7 @@
 
 namespace ImageEngine;
 
+use ImageEngine\PhpSdk\Exception\ApiException;
 use ImageEngine\PhpSdk\IEClient;
 
 /**
@@ -499,10 +500,18 @@ class Settings {
 				wp_redirect( admin_url( '/admin.php?page=image_cdn' ) );
 				exit;
 			}
+		} catch ( ApiException $e ) {
+			// The sign-up was refused (invalid email, rate limited, service down). The SDK's
+			// message says what to do, and admin_notices() escapes it.
+			self::add_error( $e->getMessage(), 'register' );
+			wp_redirect( admin_url( '/admin.php?page=image_cdn' ) );
+			exit;
 		} catch ( \Exception $e ) {
-			if($e->getMessage() === "User email address needs verification!") {
+			// New sign-ups are confirmed immediately, so this is an existing account: the SDK logs
+			// in when the email is already registered, and this one was never verified.
+			if ( 'User email address needs verification!' === $e->getMessage() ) {
 				/* translators: %s: email address */
-				self::add_error( sprintf( __( 'Please check your email (%s) to verify your ImageEngine account.', 'image-cdn' ), sanitize_email( wp_unslash( $_POST['register_username'] ) ) ), 'login' );
+				self::add_error( sprintf( __( 'This email already has an ImageEngine account that has not been verified yet. Please check your email (%s) to verify it, then log in.', 'image-cdn' ), sanitize_email( wp_unslash( $_POST['register_username'] ) ) ), 'login' );
 				wp_redirect( admin_url( '/admin.php?page=image_cdn' ) );
 				exit;
 			}
