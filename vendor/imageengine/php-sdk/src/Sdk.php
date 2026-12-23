@@ -18,7 +18,7 @@ final class Sdk
 
     private ClientBuilder $clientBuilder;
 
-    public function __construct(Options $options = null)
+    public function __construct(?Options $options = null)
     {
         $this->options = $options ?? new Options();
 

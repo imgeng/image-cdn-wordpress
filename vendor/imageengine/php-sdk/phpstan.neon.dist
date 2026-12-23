@@ -2,6 +2,9 @@ parameters:
     checkMissingIterableValueType: false
 
     level: 7
+    # Loads config/APIData.sample.php when config/APIData.php (not in git) is missing.
+    bootstrapFiles:
+        - tests/bootstrap.php
     paths:
         - src
         - tests

@@ -4,10 +4,50 @@ declare(strict_types=1);
 
 namespace ImageEngine\PhpSdk\HttpClient\Message;
 
+use ImageEngine\PhpSdk\Exception\ApiException;
 use Psr\Http\Message\ResponseInterface;
 
 final class ResponseMediator
 {
+    /**
+     * Like getContent(), but any 4xx or 5xx response throws an ApiException that carries
+     * the status code and the error message from the body, so callers can tell errors apart.
+     *
+     * @param ResponseInterface $response
+     *
+     * @return array|string
+     *
+     * @throws ApiException
+     */
+    public static function getContentOrThrow(ResponseInterface $response)
+    {
+        $status = $response->getStatusCode();
+        if ($status >= 400) {
+            throw new ApiException(self::errorMessage($response), $status);
+        }
+        return self::getContent($response);
+    }
+
+    /**
+     * The error message in a response body: sm-auth-service and ie-microservice send
+     * {"success": false, "message": "..."}, some services a bare JSON string, and the
+     * proxy in front of them (a 429 from the rate limit, a 502) plain text or HTML.
+     */
+    private static function errorMessage(ResponseInterface $response): string
+    {
+        $body = trim($response->getBody()->__toString());
+        $content = json_decode($body, true);
+        if (is_string($content)) {
+            $message = $content;
+        } elseif (is_array($content) && isset($content['message']) && is_string($content['message'])) {
+            $message = $content['message'];
+        } else {
+            $message = $body;
+        }
+        $message = trim($message);
+        return $message !== '' ? $message : $response->getReasonPhrase();
+    }
+
     /**
      * @param ResponseInterface $response
      *

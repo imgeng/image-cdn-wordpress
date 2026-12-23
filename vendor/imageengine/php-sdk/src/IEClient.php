@@ -3,6 +3,7 @@
 namespace ImageEngine\PhpSdk;
 
 use Exception;
+use ImageEngine\PhpSdk\Exception\ApiException;
 use ImageEngine\PhpSdk\Storage\FileStorage;
 use ImageEngine\PhpSdk\Storage\StorageInterface;
 
@@ -18,7 +19,7 @@ final class IEClient
      * @param Options|null $options
      *
      */
-    public function __construct(StorageInterface $storage = null, Options $options = null)
+    public function __construct(?StorageInterface $storage = null, ?Options $options = null)
     {
         $this->sdk = new Sdk($options);
 
@@ -26,38 +27,84 @@ final class IEClient
     }
 
     /**
+     * Sign up with sm-auth-service, then log in and return the delivery address, as login() does.
+     * If the email already has an account, it logs in with the given password instead.
      *
      * @return array|string
      *
+     * @throws ApiException when sign-up is refused; its message can be shown to the user and
+     *     getStatusCode() is the HTTP status (400, 429, 5xx...). 409 means the email already has
+     *     an account and the password is not that account's.
      * @throws Exception|\Http\Client\Exception
      *
      */
     public function register(string $username, string $password, string $plan = 'trial')
     {
+        $registered = null;
         try {
-            $registerResponse = $this->sdk->microservice()->signup($username, $username, $password);
-            if (!is_array($registerResponse) || !isset($registerResponse['id'])) {
-                if (
-                    (is_array($registerResponse)
-                        && isset($registerResponse['success'])
-                        && !$registerResponse['success']
-                        && isset($registerResponse['message'])
-                        && $registerResponse['message'] == 'Duplicate entry: This user already exists')
-                ) {
-                    return $this->login($username, $password, $plan);
-                }
+            $user = $this->sdk->authentication()->register($username, $password);
+            if (!is_array($user) || !isset($user['id'])) {
                 throw new Exception("Failed signup");
             }
-            return $this->login($username, $password, $plan);
-        } catch (Exception $e) {
-            throw new Exception($e->getMessage());
+        } catch (ApiException $e) {
+            // 409: the email already has an account, so log in with it instead.
+            if ($e->getStatusCode() !== 409) {
+                throw new ApiException(self::registerErrorMessage($e), $e->getStatusCode(), $e);
+            }
+            $registered = $e;
         }
+
+        try {
+            return $this->login($username, $password, $plan);
+        } catch (ApiException $e) {
+            if ($registered === null) {
+                throw $e;
+            }
+            throw new ApiException(
+                'This email already has an ImageEngine account, but the password is not correct. '
+                    . 'Please log in with the password of that account.',
+                $registered->getStatusCode(),
+                $e
+            );
+        }
+    }
+
+    /**
+     * The message to show the user for a refused sign-up. A 400's message comes from
+     * sm-auth-service and explains what to fix, unless it refused the SDK's own token: the user
+     * can't fix that. 429 and 5xx bodies come from the proxy or describe an internal error, so
+     * they are replaced.
+     */
+    private static function registerErrorMessage(ApiException $e): string
+    {
+        $status = $e->getStatusCode();
+        if ($status === 429) {
+            return 'Too many sign-up attempts. Please wait a few minutes and try again.';
+        }
+        if ($status >= 500 || self::isTokenRefused($e)) {
+            return 'ImageEngine sign-up is unavailable right now. Please try again later.';
+        }
+        if ($status === 400) {
+            return $e->getMessage();
+        }
+        return 'Sign-up failed (HTTP ' . $status . ').';
+    }
+
+    /**
+     * Whether sm-auth-service refused the token sent on register. It has no error code for this,
+     * only these messages: a token it doesn't know is checked with reCAPTCHA, which fails.
+     */
+    private static function isTokenRefused(ApiException $e): bool
+    {
+        return $e->getStatusCode() === 400
+            && ($e->getMessage() === 'Token is not valid' || strpos($e->getMessage(), 'Error verifying token') === 0);
     }
 
     /**
      *
      * @return array|string
      *
+     * @throws ApiException when the email or password is wrong
      * @throws Exception|\Http\Client\Exception
      *
      */
@@ -66,8 +113,12 @@ final class IEClient
         try {
             $loginResponse = $this->sdk->authentication()->login($username, $password);
             if (!is_array($loginResponse) || !isset($loginResponse['token'])) {
-                if(is_array($loginResponse) && isset($loginResponse['message']) && $loginResponse['message'] == 'unconfirmed-email') {
+                $message = is_array($loginResponse) ? ($loginResponse['message'] ?? '') : '';
+                if ($message === 'unconfirmed-email') {
                     throw new \Exception("User email address needs verification!");
+                }
+                if ($message === 'not-found') {
+                    throw new ApiException("Failed login", 400);
                 }
                 throw new Exception("Failed login");
             }
@@ -90,6 +141,8 @@ final class IEClient
             $this->storage->set('apiKey', $key);
 
             return $this->deliveryAddress($plan);
+        } catch (ApiException $e) {
+            throw $e;
         } catch (Exception $e) {
             throw new Exception($e->getMessage());
         }
@@ -243,6 +296,26 @@ final class IEClient
         }
 
         return trim(number_format($bytes, $decimals) . ' ' . $units[$index]);
+    }
+
+    /**
+     * Format grams the way the ImageEngine control panel does (Weight() in its formatter.ts),
+     * so both show the same text.
+     *
+     * @param int|float $grams
+     *
+     * @return string
+     */
+    private function weightNice($grams): string
+    {
+        $units = ['gram', 'kilogram', 'ton'];
+        $index = 0;
+        for ($index; $grams >= 1000 && $index < count($units) - 1; $index++) {
+            $grams /= 1000;
+        }
+        $rounded = round($grams);
+
+        return $rounded . ' ' . $units[$index] . ($rounded > 1 ? 's' : '');
     }
 
     /**
@@ -442,16 +515,7 @@ final class IEClient
                 throw new Exception("Failed co2");
             }
 
-            if ($co2Response['carbonFootprintTonnes'] > 1) {
-                $v = round($co2Response['carbonFootprintTonnes'], 0);
-                $co2Response['nice'] = $v > 1 ? $v . ' tonnes' : $v . ' tonne';
-            } elseif ($co2Response['carbonFootprintKilos'] > 1) {
-                $v = round($co2Response['carbonFootprintKilos'], 0);
-                $co2Response['nice'] = $v > 1 ? $v . ' kilos' : $v . ' kilo';
-            } else {
-                $v = round($co2Response['carbonFootprintGrams'], 0);
-                $co2Response['nice'] = $v > 1 ? $v . ' grams' : $v . ' gram';
-            }
+            $co2Response['nice'] = $this->weightNice($co2Response['carbonFootprintGrams']);
 
             return $co2Response;
         } catch (Exception $e) {

@@ -96,9 +96,6 @@ class RegisterTest extends \PHPUnit\Framework\TestCase {
 	 * @dataProvider refusedSignUps
 	 */
 	public function testRegisterShowsWhyTheSignUpWasRefused( $status, $message ) {
-		if ( ! class_exists( ApiException::class ) ) {
-			$this->markTestSkipped( 'The vendored SDK predates ApiException; this runs once DU-524 updates it.' );
-		}
 		$this->client->exception = new ApiException( $message, $status );
 
 		$notices = $this->register();
@@ -130,9 +127,6 @@ class RegisterTest extends \PHPUnit\Framework\TestCase {
 	}
 
 	public function testLoginSaysWhenTheEmailOrPasswordIsWrong() {
-		if ( ! class_exists( ApiException::class ) ) {
-			$this->markTestSkipped( 'The vendored SDK predates ApiException; this runs once DU-524 updates it.' );
-		}
 		$this->client->exception = new ApiException( 'Failed login', 400 );
 
 		$notices = $this->register( 'login' );
