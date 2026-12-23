@@ -79,6 +79,7 @@ The following are the steps to install the Image CDN plugin.
 * Registration now uses the new ImageEngine sign-up service
 * Registration and login errors now explain what went wrong
 * Carbon emissions now use the same model as the ImageEngine control panel, so the figures are lower than before
+* Fixed the Analytics tab staying empty on sites without HTTPS
 * Updated vendor dependencies, including security fixes
 
 = 1.2.11 =

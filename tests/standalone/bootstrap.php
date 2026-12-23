@@ -176,6 +176,17 @@ function update_option( $name, $value ) {
 	return true;
 }
 
+define( 'HOUR_IN_SECONDS', 3600 );
+
+function get_transient( $name ) {
+	return $GLOBALS['image_cdn_test']['options'][ '_transient_' . $name ] ?? false;
+}
+
+function set_transient( $name, $value, $expiration = 0 ) {
+	$GLOBALS['image_cdn_test']['options'][ '_transient_' . $name ] = $value;
+	return true;
+}
+
 function wp_verify_nonce( $nonce, $action ) {
 	return $GLOBALS['image_cdn_test']['nonce_valid'] ? 1 : false;
 }

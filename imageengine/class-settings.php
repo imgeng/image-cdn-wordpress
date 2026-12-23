@@ -712,6 +712,14 @@ class Settings {
 	}
 
 	/**
+	 * The name ImageEngine's statistics know the delivery address by: without the scheme, which is
+	 * http:// when it was saved on a site without HTTPS, and without .imgeng.in.
+	 */
+	public static function analytics_cname( $options ) {
+		return str_replace( array( 'https://', 'http://', '.imgeng.in' ), '', $options['url'] ?? '' );
+	}
+
+	/**
 	 * Display and cache (for 1 h) analytics.
 	 */
 	public static function analytics() {
@@ -732,9 +740,7 @@ class Settings {
 
 		$options = ImageCDN::get_options();
 
-		$cname = $options['url'] ?? '';
-		$cname = str_replace( 'https://', '', $cname );
-		$cname = str_replace( '.imgeng.in', '', $cname );
+		$cname = self::analytics_cname( $options );
 
 		$cached      = get_transient( 'image_cdn_analytics_' . $cname );
 		$out['type'] = 'success';
@@ -742,7 +748,6 @@ class Settings {
 			ob_start();
 			include __DIR__ . '/../templates/_analytics.php';
 			$out['message'] = ob_get_clean();
-			ob_end_clean();
 			set_transient( 'image_cdn_analytics_' . $cname, $out['message'], HOUR_IN_SECONDS );
 		} else {
 			$out['message'] = $cached;
