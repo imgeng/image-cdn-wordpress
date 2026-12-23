@@ -555,6 +555,11 @@ class Settings {
 				wp_redirect( admin_url( '/admin.php?page=image_cdn' ) );
 				exit;
 			}
+		} catch ( ApiException $e ) {
+			// The SDK's login() only throws this when the email or password is wrong.
+			self::add_error( __( 'The email or password is not correct. Please try again.', 'image-cdn' ), 'login' );
+			wp_redirect( admin_url( '/admin.php?page=image_cdn' ) );
+			exit;
 		} catch ( \Exception $e ) {
 			if($e->getMessage() === "User email address needs verification!") {
 				/* translators: %s: email address */

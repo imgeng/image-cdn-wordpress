@@ -75,6 +75,11 @@ The following are the steps to install the Image CDN plugin.
 
 
 == Changelog ==
+= 1.2.12 =
+* Registration now uses the new ImageEngine sign-up service
+* Registration and login errors now explain what went wrong
+* Carbon emissions now use the same model as the ImageEngine control panel, so the figures are lower than before
+
 = 1.2.11 =
 * Test Configuration results are now shown as plain text
 

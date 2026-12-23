@@ -1,6 +1,6 @@
 <?php
 /**
- * Standalone tests for the sign-up handler, Settings::register().
+ * Standalone tests for the sign-up and login handlers, Settings::register() and login().
  *
  * @package ImageCDN
  */
@@ -10,7 +10,7 @@ use ImageEngine\PhpSdk\Exception\ApiException;
 use ImageEngine\Settings;
 
 /**
- * Stands in for IEClient: records register() calls and returns or throws what the test set.
+ * Stands in for IEClient: records register() and login() calls and returns or throws what the test set.
  */
 class Image_CDN_Test_Client {
 	public $calls = array();
@@ -24,10 +24,14 @@ class Image_CDN_Test_Client {
 		}
 		return $this->result;
 	}
+
+	public function login( $username, $password, $plan = 'trial' ) {
+		return $this->register( $username, $password, $plan );
+	}
 }
 
 /**
- * Tests the admin notices that Settings::register() leaves for each sign-up outcome.
+ * Tests the admin notices that Settings::register() and login() leave for each outcome.
  */
 class RegisterTest extends \PHPUnit\Framework\TestCase {
 
@@ -45,6 +49,9 @@ class RegisterTest extends \PHPUnit\Framework\TestCase {
 			'_wpnonce_register' => 'nonce-image_cdn_register_nonce',
 			'register_username' => 'admin@blog.example',
 			'register_password' => 'secret',
+			'_wpnonce_login'    => 'nonce-image_cdn_login_nonce',
+			'login_username'    => 'admin@blog.example',
+			'login_password'    => 'secret',
 		);
 	}
 
@@ -54,16 +61,16 @@ class RegisterTest extends \PHPUnit\Framework\TestCase {
 	}
 
 	/**
-	 * Runs Settings::register() up to its redirect and returns the notices it stored.
+	 * Runs Settings::register(), or login(), up to its redirect and returns the notices it stored.
 	 */
-	private function register() {
+	private function register( $handler = 'register' ) {
 		try {
-			Settings::register();
+			Settings::$handler();
 		} catch ( Image_CDN_Test_Redirect $redirect ) {
 			$this->assertStringStartsWith( 'https://blog.example/wp-admin/admin.php?page=image_cdn', $redirect->location );
 			return $GLOBALS['image_cdn_test']['options']['image_cdn_notices'] ?? array();
 		}
-		$this->fail( 'register() did not redirect' );
+		$this->fail( $handler . '() did not redirect' );
 	}
 
 	public function testRegisterSignsUpOnTheFreePlanAndSavesTheDeliveryAddress() {
@@ -118,6 +125,31 @@ class RegisterTest extends \PHPUnit\Framework\TestCase {
 
 		$this->assertSame(
 			array( array( 'type' => 'error', 'message' => 'An error occurred!', 'tab' => 'register' ) ),
+			$notices
+		);
+	}
+
+	public function testLoginSaysWhenTheEmailOrPasswordIsWrong() {
+		if ( ! class_exists( ApiException::class ) ) {
+			$this->markTestSkipped( 'The vendored SDK predates ApiException; this runs once DU-524 updates it.' );
+		}
+		$this->client->exception = new ApiException( 'Failed login', 400 );
+
+		$notices = $this->register( 'login' );
+
+		$this->assertSame(
+			array( array( 'type' => 'error', 'message' => 'The email or password is not correct. Please try again.', 'tab' => 'login' ) ),
+			$notices
+		);
+	}
+
+	public function testLoginHidesTheDetailsOfOtherFailures() {
+		$this->client->exception = new Exception( 'Failed to get delivery address' );
+
+		$notices = $this->register( 'login' );
+
+		$this->assertSame(
+			array( array( 'type' => 'error', 'message' => 'An error occurred!', 'tab' => 'login' ) ),
 			$notices
 		);
 	}
