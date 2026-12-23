@@ -75,6 +75,9 @@ The following are the steps to install the Image CDN plugin.
 
 
 == Changelog ==
+= 1.2.11 =
+* Test Configuration results are now shown as plain text
+
 = 1.2.10 =
 * Hardened permission checks on admin settings requests
 * Updated standalone tests for PHPUnit 9

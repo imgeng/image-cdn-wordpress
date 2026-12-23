@@ -233,9 +233,10 @@ class Settings {
 
 						el.classList.remove('hidden')
 						if (res.type == 'warning' || res.type == 'error') {
-							el.querySelector('.image-cdn-result').innerHTML = res.message
-							el.querySelector('.image-cdn-local-url').innerHTML = res.local_url
-							el.querySelector('.image-cdn-remote-url').innerHTML = res.cdn_url
+							// The message can include text from the remote server, so never treat it as HTML.
+							el.querySelector('.image-cdn-result').textContent = res.message
+							el.querySelector('.image-cdn-local-url').textContent = res.local_url
+							el.querySelector('.image-cdn-remote-url').textContent = res.cdn_url
 						}
 					})
 				}

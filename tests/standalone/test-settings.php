@@ -73,6 +73,16 @@ class SettingsTest extends \PHPUnit\Framework\TestCase {
 		$this->assertStringContainsString( 'nonce-image-cdn-test-config', $this->render( array( Settings::class, 'register_test_config' ) ) );
 	}
 
+	public function testTestConfigResultsAreShownAsText() {
+		$GLOBALS['image_cdn_test']['caps']   = array( 'manage_options' );
+		$GLOBALS['image_cdn_test']['screen'] = Settings::SETTINGS_SCREEN_ID;
+
+		$script = $this->render( array( Settings::class, 'register_test_config' ) );
+
+		$this->assertStringNotContainsString( 'innerHTML', $script );
+		$this->assertStringContainsString( "querySelector('.image-cdn-result').textContent = res.message", $script );
+	}
+
 	public function testTestConfigScriptNotPrintedForUserWithoutManageOptions() {
 		$GLOBALS['image_cdn_test']['screen'] = Settings::SETTINGS_SCREEN_ID;
 
