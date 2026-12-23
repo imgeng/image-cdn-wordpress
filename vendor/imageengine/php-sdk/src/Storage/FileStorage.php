@@ -11,7 +11,7 @@ class FileStorage implements StorageInterface
     /**
      * @throws \Exception
      */
-    public function __construct(string $dir = null)
+    public function __construct(?string $dir = null)
     {
         if ($dir && $this->checkDir($dir)) {
             $this->dir = $dir;

@@ -5,11 +5,7 @@ $options = $options ?? [];
 use ImageEngine\Settings;
 
 try {
-	$cname = $options['url'] ?? '';
-	$cname = str_replace( 'https://', '', $cname );
-	$cname = str_replace( '.imgeng.in', '', $cname );
-
-	$statistics = Settings::client()->statistics( $cname );
+	$statistics = Settings::client()->statistics( Settings::analytics_cname( $options ) );
 
 	if(!is_array($statistics) || !isset($statistics['metadata']['period']['start']) || !isset($statistics['metadata']['period']['end'])) {
 		return;

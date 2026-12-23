@@ -26,6 +26,8 @@ final class Microservice extends AbstractApi
      *
      * @throws Exception
      *
+     * @deprecated Sign-up moved to sm-auth-service: use Authentication::register(), which
+     *     IEClient::register() calls. ie-microservice POST /api/v1/users is being phased out.
      */
     public function signup(string $email, string $username, string $password)
     {
@@ -191,8 +193,8 @@ final class Microservice extends AbstractApi
     public function statistics(
         string $cname,
         string $key,
-        array $subscription = null,
-        array $subscriptionsResponse = null
+        ?array $subscription = null,
+        ?array $subscriptionsResponse = null
     ) {
         $start = strtotime(date('Y-m-01'));
 

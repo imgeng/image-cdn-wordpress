@@ -18,6 +18,8 @@ final class Co2 extends AbstractApi
     }
 
     /**
+     * Uses the Sustainable Web Design model, like the ImageEngine control panel, so both show
+     * the same emissions. Without a model the service uses OneByte.
      *
      * @param int|float $bytes
      *
@@ -30,6 +32,7 @@ final class Co2 extends AbstractApi
     {
         return $this->get('/co2', [
             'bytes'     => $bytes,
+            'model'     => 'swd',
             'greenHost' => "false",
         ]);
     }

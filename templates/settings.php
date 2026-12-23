@@ -351,9 +351,7 @@ use ImageEngine\Settings;
 
 					<div id="analytics">
 						<?php
-						$cname  = $options['url'] ?? '';
-						$cname  = str_replace( 'https://', '', $cname );
-						$cname  = str_replace( '.imgeng.in', '', $cname );
+						$cname  = Settings::analytics_cname( $options );
 						$cached = get_transient( 'image_cdn_analytics_' . $cname );
 						if ( $cached ) {
 							echo $cached;

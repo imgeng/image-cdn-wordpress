@@ -51,6 +51,66 @@ class SettingsTest extends \PHPUnit\Framework\TestCase {
 		$this->assertSame( 403, $response->status );
 	}
 
+	public function deliveryAddresses() {
+		return array(
+			'site with HTTPS'    => array( 'https://abc123.dev.cdn.imgeng.in' ),
+			'site without HTTPS' => array( 'http://abc123.dev.cdn.imgeng.in' ),
+		);
+	}
+
+	/**
+	 * @dataProvider deliveryAddresses
+	 */
+	public function testAnalyticsAsksForTheDeliveryAddressWithoutItsScheme( $url ) {
+		$client = new class() {
+			public $cnames = array();
+
+			public function statistics( $cname ) {
+				$this->cnames[] = $cname;
+				return array(
+					'metadata'               => array(
+						'period' => array(
+							'start' => '2026-12-01T00:00:00Z',
+							'end'   => '2026-12-23T00:00:00Z',
+						),
+					),
+					'carbon_emissions_saved' => array(
+						'original' => array( 'nice' => '3 grams' ),
+						'saved'    => array( 'nice' => '2 grams' ),
+						'final'    => array( 'nice' => '1 gram' ),
+					),
+					'payload_reduction'      => array(
+						'percent'   => 50,
+						'original'  => '2 MB',
+						'optimized' => '1 MB',
+						'saved'     => '1 MB',
+					),
+					'smart_bytes'            => '1 MB',
+					'cache_hit_ratio_nice'   => array(
+						'hits'            => '9.0',
+						'misses'          => '1.0',
+						'hit_percentage'  => 90,
+						'miss_percentage' => 10,
+					),
+				);
+			}
+		};
+
+		ImageCDN::$test_options            = array( 'url' => $url );
+		$GLOBALS['image_cdn_test']['caps'] = array( 'manage_options' );
+		$_POST['cdn_url']                  = $url;
+		Settings::$_client                 = $client;
+		try {
+			$response = $this->capture_json( array( Settings::class, 'analytics' ) );
+		} finally {
+			Settings::$_client = null;
+		}
+
+		$this->assertSame( array( 'abc123.dev.cdn' ), $client->cnames );
+		$this->assertTrue( $response->success );
+		$this->assertStringContainsString( '2 grams saved', $response->data['message'] );
+	}
+
 	public function testTestConfigUsesSafeRequestForDeliveryAddress() {
 		$GLOBALS['image_cdn_test']['caps'] = array( 'manage_options' );
 		$_POST['cdn_url']                  = 'https://images.example';

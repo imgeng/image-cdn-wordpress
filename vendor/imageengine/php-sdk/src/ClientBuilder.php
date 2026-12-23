@@ -22,9 +22,9 @@ final class ClientBuilder
 
 
     public function __construct(
-        ClientInterface $httpClient = null,
-        RequestFactoryInterface $requestFactoryInterface = null,
-        StreamFactoryInterface $streamFactoryInterface = null
+        ?ClientInterface $httpClient = null,
+        ?RequestFactoryInterface $requestFactoryInterface = null,
+        ?StreamFactoryInterface $streamFactoryInterface = null
     ) {
         $this->httpClient = $httpClient ?: Psr18ClientDiscovery::find();
         $this->requestFactoryInterface = $requestFactoryInterface ?: Psr17FactoryDiscovery::findRequestFactory();

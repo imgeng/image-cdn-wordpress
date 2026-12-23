@@ -52,6 +52,7 @@ function image_cdn_test_reset() {
 		'options'       => array(),
 		'remote_calls'  => array(),
 		'admin_notices' => array(),
+		'nonce_valid'   => true,
 	);
 }
 image_cdn_test_reset();
@@ -143,6 +144,67 @@ function wp_remote_get( $url, $args = array() ) {
 function wp_safe_remote_get( $url, $args = array() ) {
 	$GLOBALS['image_cdn_test']['remote_calls'][] = array( 'wp_safe_remote_get', $url );
 	return new WP_Error();
+}
+
+/**
+ * Thrown by the wp_redirect() stub, so a handler's exit after the redirect is never reached.
+ * An Error, not an Exception, so the handler's own catch ( \Exception ) does not catch it.
+ */
+class Image_CDN_Test_Redirect extends Error {
+	public $location;
+
+	public function __construct( $location ) {
+		parent::__construct( 'Redirected' );
+		$this->location = $location;
+	}
+}
+
+function wp_redirect( $location, $status = 302 ) {
+	throw new Image_CDN_Test_Redirect( $location );
+}
+
+function admin_url( $path = '' ) {
+	return 'https://blog.example/wp-admin' . $path;
+}
+
+function add_query_arg( $key, $value, $url ) {
+	return $url . ( false === strpos( $url, '?' ) ? '?' : '&' ) . rawurlencode( $key ) . '=' . rawurlencode( $value );
+}
+
+function update_option( $name, $value ) {
+	$GLOBALS['image_cdn_test']['options'][ $name ] = $value;
+	return true;
+}
+
+define( 'HOUR_IN_SECONDS', 3600 );
+
+function get_transient( $name ) {
+	return $GLOBALS['image_cdn_test']['options'][ '_transient_' . $name ] ?? false;
+}
+
+function set_transient( $name, $value, $expiration = 0 ) {
+	$GLOBALS['image_cdn_test']['options'][ '_transient_' . $name ] = $value;
+	return true;
+}
+
+function wp_verify_nonce( $nonce, $action ) {
+	return $GLOBALS['image_cdn_test']['nonce_valid'] ? 1 : false;
+}
+
+function sanitize_text_field( $text ) {
+	return trim( (string) $text );
+}
+
+function sanitize_email( $email ) {
+	return $email;
+}
+
+function is_email( $email ) {
+	return false !== filter_var( $email, FILTER_VALIDATE_EMAIL ) ? $email : false;
+}
+
+function __( $text, $domain = 'default' ) {
+	return $text;
 }
 
 if ( ! defined( 'IMAGE_CDN_FILE' ) ) {

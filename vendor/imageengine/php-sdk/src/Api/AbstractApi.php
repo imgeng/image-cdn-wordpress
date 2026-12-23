@@ -79,6 +79,28 @@ abstract class AbstractApi
     }
 
     /**
+     * Send a POST request with JSON-encoded parameters, and throw on a 4xx or 5xx response.
+     *
+     * @param string $path Request path.
+     * @param array $parameters POST parameters to be JSON encoded.
+     * @param array $requestHeaders Request headers.
+     *
+     * @return array|string
+     *
+     * @throws \ImageEngine\PhpSdk\Exception\ApiException
+     */
+    protected function postOrThrow(string $path, array $parameters = [], array $requestHeaders = [])
+    {
+        $response = $this->sdk->getHttpClient()->post(
+            $path,
+            $requestHeaders,
+            $this->createJsonBody($parameters)
+        );
+
+        return ResponseMediator::getContentOrThrow($response);
+    }
+
+    /**
      * Send a POST request with raw data.
      *
      * @param string $path Request path.
